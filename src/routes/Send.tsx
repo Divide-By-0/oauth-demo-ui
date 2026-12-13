@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { OauthClientCache, PageState, useAppState } from "../StateContext";
+import { sessionKey, OauthClientCache, PageState, useAppState } from "../StateContext";
 import { Address, encodeFunctionData, getAddress, createPublicClient, http } from "viem";
 import { erc20Abi } from "viem";
 import CircularProgress from "@mui/joy/CircularProgress";
@@ -117,7 +117,7 @@ const SendPage: React.FC = () => {
                 console.log("request id is null");
                 return;
             }
-            console.log(requestId);
+
             await oauthClient?.waitEpheAddrActivated(requestId!);
             setOauthClient(oauthClient);
             setRequestId(null);
@@ -129,14 +129,17 @@ const SendPage: React.FC = () => {
                 ephePrivateKey: oauthClient.getEphePrivateKey(),
                 epheAddrNonce: oauthClient.getEpheAddrNonce() as string,
             };
-            console.log(newCache);
-            localStorage.setItem("oauthClient", JSON.stringify(newCache));
+
+            sessionStorage.setItem(sessionKey, JSON.stringify(newCache));
         };
-        waiting();
+        waiting().catch(() => {
+            window.alert("Could not check your reply. Please start again.");
+            handleLogout();
+        });
     }, [requestId]);
 
     const handleLogout = () => {
-        localStorage.removeItem("oauthClient");
+        sessionStorage.removeItem(sessionKey);
         setUserEmailAddr('');
         setUsername('');
         const coreAddress = process.env.REACT_APP_CORE_ADDRESS || '';
@@ -168,7 +171,7 @@ const SendPage: React.FC = () => {
                 }}
             >
                 <CircularProgress size="lg" style={{ stroke: "#FACC15" }} />
-                <p>Loading until your sign-up/sign-in is completed.</p>
+                <p>Reply to the email in Gmail without changing the subject. Keep this tab open while the proof is generated.</p>
             </div>
         );
     }

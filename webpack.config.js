@@ -72,7 +72,12 @@ module.exports = {
       template: "./public/index.html",
     }),
     new DefinePlugin({
-      "process.env": JSON.stringify(process.env),
+      ...Object.fromEntries(["CORE_ADDRESS", "OAUTH_ADDRESS", "TEST_TOKEN", "RELAYER_HOST"].map(name => {
+        const key = "REACT_APP_" + name;
+        const value = process.env[key];
+        if (!value) throw new Error("Missing " + key);
+        return ["process.env." + key, JSON.stringify(value)];
+      })),
     }),
   ],
 };

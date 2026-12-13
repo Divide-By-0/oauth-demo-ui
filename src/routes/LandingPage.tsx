@@ -5,7 +5,8 @@ import { useAppState, PageState } from "../StateContext";
 import { Button, Grid, Tab, TabList, Tabs, Typography } from "@mui/joy";
 import { styles } from "./styles";
 
-const emailRegex: RegExp = /^[A-Za-z0-9!#$%&'*+=?\\-\\^_`{|}~./@]+@[A-Za-z0-9.\\-]+$/;
+const emailRegex = /^[A-Za-z0-9._+%-]{1,64}@gmail\.com$/i;
+const validUsername = /^[A-Za-z0-9_.-]{1,60}$/;
 
 const LandingPage: React.FC = () => {
   // const [email, setEmail] = useState<string>('');
@@ -29,7 +30,7 @@ const LandingPage: React.FC = () => {
   const navigate = useNavigate();
 
   const handleEmailChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setUserEmailAddr(e.target.value);
+    setUserEmailAddr(e.target.value.trim().toLowerCase());
   };
 
   const handleUsernameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -46,34 +47,32 @@ const LandingPage: React.FC = () => {
     setUsername("");
   }, []);
 
-  const handleNextClick = () => {
+  const [error, setError] = useState("");
+  const handleNextClick = async () => {
+    if (isFilled) return;
     setIsFilled(true);
-    setPageState(PageState.waiting);
-    // navigate('/send');
-    // const requestId = await oauthClient?.setup(email, username, null, null);
-    // if (requestId != null) {
-    //   setRequestId(requestId);
-    // }
-  };
-
-  useEffect(() => {
-    const setup = async () => {
-      if (!isFilled) {
+    setError("");
+    try {
+      const response = await fetch(process.env.REACT_APP_RELAYER_HOST + "/api/isAccountCreated", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({email_addr: userEmailAddr})
+      });
+      const exists = await response.json();
+      if (!response.ok || typeof exists !== "boolean") throw new Error();
+      if (!exists && selectedOption === "signin") {
+        setError("Sign up first to create a wallet on this deployment.");
         return;
       }
-      console.log(userEmailAddr, username, null, [[10, "TEST"]]);
-      const requestId = await oauthClient?.setup(
-        userEmailAddr,
-        username,
-        null,
-        [[10, "TEST"]]
-      );
-      setOauthClient(oauthClient);
-      setRequestId(requestId);
+      const id = await oauthClient.setup(userEmailAddr, exists ? null : username, null, [[10, "TEST"]]);
+      if (!Number.isInteger(id) || id <= 0) throw new Error();
+      setRequestId(id);
+      setPageState(PageState.waiting);
+    } catch {
+      setError("Could not start the email request. Refresh this page before retrying.");
+    } finally {
       setIsFilled(false);
-    };
-    setup();
-  }, [isFilled, userEmailAddr, username]);
+    }
+  };
 
   useEffect(() => {
     if (pageState === PageState.waiting || pageState === PageState.send) {
@@ -83,7 +82,7 @@ const LandingPage: React.FC = () => {
 
   const isFormValid = () => {
     if (selectedOption === "signup") {
-      return userEmailAddr !== "" && emailRegex.test(userEmailAddr) && username !== "" && !emailRegex.test(username);
+      return userEmailAddr !== "" && emailRegex.test(userEmailAddr) && validUsername.test(username);
     } else {
       return userEmailAddr !== "" && emailRegex.test(userEmailAddr);
     }
@@ -147,7 +146,7 @@ const LandingPage: React.FC = () => {
           maxWidth: "90vw",
           height: "500px",
           overflowY: "auto",
-          maxHeight: "50vh",
+          maxHeight: "85vh",
           border: "1px solid #E4E4E7",
           borderRadius: 8,
           background: "white",
@@ -156,22 +155,13 @@ const LandingPage: React.FC = () => {
       >
         <Grid xs={12}>
           <div style={styles.deprecationBanner}>
-            This demo is deprecated and no longer maintained. Watch the latest
-            walkthrough{" "}
-            <a
-              href="https://www.youtube.com/watch?v=O1hv8gVTub8"
-              target="_blank"
-              rel="noreferrer"
-              style={styles.deprecationLink}
-            >
-              here
-            </a>
-            .
+            Base Sepolia testnet · Gmail only. Sign up for a new demo wallet.
+            Previous wallets stay on the old contracts. Use test tokens only.
           </div>
         </Grid>
         <Grid xs={12}>
           <Typography textAlign={"center"} level="h2">
-            Email Oauth Demo
+            Email OAuth Demo
           </Typography>
         </Grid>
         <Grid container xs={12}>
@@ -213,7 +203,7 @@ const LandingPage: React.FC = () => {
           <Grid xs={12}>
             <input
               type="email"
-              placeholder="Enter your email address"
+              placeholder="Your Gmail address"
               value={userEmailAddr}
               onChange={handleEmailChange}
               style={styles.input}
@@ -223,7 +213,7 @@ const LandingPage: React.FC = () => {
             {selectedOption === "signup" && (
               <input
                 type="text"
-                placeholder="Enter your username"
+                placeholder="Username (letters, numbers, dots, – or _)"
                 value={username}
                 onChange={handleUsernameChange}
                 style={styles.input}
@@ -236,10 +226,11 @@ const LandingPage: React.FC = () => {
             onClick={handleNextClick}
             style={styles.button}
             fullWidth
-            disabled={!isFormValid()}
+            disabled={isFilled || !isFormValid()}
           >
-            Next
+            {isFilled ? "Checking…" : "Next"}
           </Button>
+          {error && <p role="alert">{error}</p>}
         </Grid>
       </Grid>
     </Grid>
