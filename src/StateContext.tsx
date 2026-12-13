@@ -31,6 +31,7 @@ export enum PageState {
 
 }
 
+export const sessionKey = "oauthClient:84532:" + process.env.REACT_APP_OAUTH_ADDRESS;
 const StateContext = createContext<StateContextType | undefined>(undefined);
 export const StateProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const coreAddress = process.env.REACT_APP_CORE_ADDRESS || '';
@@ -40,9 +41,9 @@ export const StateProvider: React.FC<{ children: ReactNode }> = ({ children }) =
         chain: baseSepolia,
         transport: http("https://sepolia.base.org"),
     });
-    const cachedOauthClientStr = localStorage.getItem('oauthClient');
+    const cachedOauthClientStr = sessionStorage.getItem(sessionKey);
     const cachedOauthClient: OauthClientCache | null = cachedOauthClientStr ? JSON.parse(cachedOauthClientStr) as OauthClientCache : null;
-    console.log(cachedOauthClient);
+
     const [userEmailAddr, setUserEmailAddr] = useState<string>(cachedOauthClient !== null ? cachedOauthClient.userEmailAddr : '');
     const [username, setUsername] = useState<string>(cachedOauthClient !== null ? cachedOauthClient.username : '');
     // const [isFilled, setIsFilled] = useState<boolean>(false);
